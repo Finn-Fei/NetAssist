@@ -1,0 +1,10 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 字号阶梯：全项目唯一来源，禁止在控件里直接写 FontSize 数值。
+         相邻两级固定差 1，标题→正文→辅助说明逐级递减。 -->
+    <x:Double x:Key="FontSizeHeading">15</x:Double>
+    <x:Double x:Key="FontSizeBody">13</x:Double>
+    <x:Double x:Key="FontSizeCaption">12</x:Double>
+
+</ResourceDictionary>

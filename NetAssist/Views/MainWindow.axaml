@@ -1,0 +1,190 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NetAssist.ViewModels"
+        xmlns:converters="using:NetAssist.Converters"
+        xmlns:sys="using:System"
+        x:Class="NetAssist.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="NetAssist - 网口通讯助手"
+        Icon="avares://NetAssist/Assets/icon-1024.png"
+        Width="940" Height="700"
+        MinWidth="760" MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <converters:StateToBrushConverter x:Key="StateToBrushConverter"/>
+    </Window.Resources>
+
+    <Grid Margin="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
+
+        <!-- 顶部标识：名称 + 版本号 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,10">
+            <TextBlock Grid.Column="0"
+                       Text="网口通讯助手"
+                       FontSize="{StaticResource FontSizeBody}"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Bottom"/>
+            <TextBlock Grid.Column="1"
+                       Text="{Binding AppVersion}"
+                       FontSize="{StaticResource FontSizeCaption}"
+                       Opacity="0.6"
+                       Margin="8,0,0,1"
+                       VerticalAlignment="Bottom"/>
+        </Grid>
+
+        <!-- 错误提示：常驻显示，不会被后续状态文案覆盖 -->
+        <Border Grid.Row="1" IsVisible="{Binding HasError}"
+                Background="#FFF1F0" BorderBrush="#FFA39E" BorderThickness="1"
+                CornerRadius="4" Padding="10,7" Margin="0,0,0,8">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding LastError}"
+                           Foreground="#CF1322" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Content="关闭" Command="{Binding ClearErrorCommand}"
+                        Margin="10,0,0,0" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- 连接配置 -->
+        <Border Grid.Row="2" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,8">
+            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*" RowDefinitions="Auto,Auto">
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="协议:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Grid.Row="0" Grid.Column="1"
+                          ItemsSource="{Binding ProtocolOptions}"
+                          SelectedIndex="{Binding SelectedProtocolIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" Margin="0,0,15,0"/>
+
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="本地IP:" VerticalAlignment="Center" Margin="0,0,8,0"
+                           IsVisible="{Binding IsLocalEndpointVisible}"/>
+                <TextBox Grid.Row="0" Grid.Column="3" Text="{Binding LocalIp}" Width="130" Margin="0,0,8,0"
+                         IsVisible="{Binding IsLocalEndpointVisible}"
+                         Watermark="0.0.0.0"/>
+                <TextBlock Grid.Row="0" Grid.Column="4" Text="本地端口:" VerticalAlignment="Center" Margin="0,0,8,0"
+                           IsVisible="{Binding IsLocalEndpointVisible}"/>
+                <TextBox Grid.Row="0" Grid.Column="5" Text="{Binding LocalPort}" Width="90"
+                         IsVisible="{Binding IsLocalEndpointVisible}"/>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="远程IP:" VerticalAlignment="Center" Margin="0,8,8,0"
+                           IsVisible="{Binding IsRemoteEndpointVisible}"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RemoteIp}" Margin="0,8,15,0"
+                         IsVisible="{Binding IsRemoteEndpointVisible}"/>
+
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="远程端口:" VerticalAlignment="Center" Margin="0,8,8,0"
+                           IsVisible="{Binding IsRemoteEndpointVisible}"/>
+                <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding RemotePort}" Width="130" Margin="0,8,8,0"
+                         IsVisible="{Binding IsRemoteEndpointVisible}"/>
+
+                <Button Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="2"
+                        Content="{Binding ConnectButtonText}"
+                        Command="{Binding ConnectCommand}"
+                        HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                        HorizontalContentAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- 串口参数 -->
+        <Border Grid.Row="3" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,8"
+                IsVisible="{Binding IsSerial}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                <TextBlock Grid.Column="0" Text="串口:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableSerialPorts}"
+                          SelectedItem="{Binding SerialPortName, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" Margin="0,0,8,0"
+                          PlaceholderText="未发现串口设备"/>
+                <Button Grid.Column="2" Content="刷新" Command="{Binding RefreshSerialPortsCommand}" Margin="0,0,15,0"/>
+                <TextBlock Grid.Column="3" Text="波特率:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Grid.Column="4" ItemsSource="{Binding BaudRates}"
+                          SelectedItem="{Binding BaudRate, Mode=TwoWay}" Width="120"/>
+            </Grid>
+        </Border>
+
+        <!-- TCP 服务端客户端列表：首项固定为"全部客户端（广播）"，可显式切换目标 -->
+        <Border Grid.Row="4" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8"
+                IsVisible="{Binding IsTcpServer}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Grid.Column="0" Text="发送目标:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Clients}"
+                          SelectedItem="{Binding SelectedClient, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+                <TextBlock Grid.Column="2" Text="{Binding ConnectedClientCount, StringFormat='已连接 {0} 个'}"
+                           VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </Grid>
+        </Border>
+
+        <!-- 接收区：虚拟化列表，支持自动滚底 -->
+        <Border Grid.Row="5" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+            <Grid RowDefinitions="Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+                    <TextBlock Grid.Column="0" Text="接收区" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <CheckBox Grid.Column="1" Content="Hex显示" IsChecked="{Binding HexDisplay}" Margin="10,0,10,0"/>
+                    <CheckBox Grid.Column="2" Content="时间戳" IsChecked="{Binding ShowTimestamp}" Margin="0,0,10,0"/>
+                    <CheckBox Grid.Column="3" Content="自动换行" IsChecked="{Binding AutoNewline}" Margin="0,0,10,0"/>
+                    <CheckBox Grid.Column="4" Content="暂停显示" IsChecked="{Binding IsRecvPaused}" Margin="0,0,10,0"/>
+                    <Button Grid.Column="5" Content="保存" Command="{Binding SaveRecvToFileCommand}" Margin="0,0,8,0"/>
+                    <Button Grid.Column="6" Content="清空" Command="{Binding ClearRecvDataCommand}"/>
+                </Grid>
+                <ListBox Grid.Row="1"
+                         Name="ReceiveList"
+                         ItemsSource="{Binding ReceiveLines}"
+                         Background="#F8F8F8"
+                         BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="2,0"/>
+                            <Setter Property="MinHeight" Value="0"/>
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="sys:String">
+                            <TextBlock Text="{Binding}"
+                                       Foreground="#1A1A1A"
+                                       FontFamily="Menlo,Consolas,monospace"
+                                       TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- 发送区 -->
+        <Border Grid.Row="6" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+            <Grid RowDefinitions="Auto,Auto">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+                    <TextBlock Grid.Column="0" Text="发送区" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <RadioButton Grid.Column="1" Content="ASCII" GroupName="SendMode"
+                                 IsChecked="{Binding IsAsciiSendMode, Mode=TwoWay}" Margin="10,0,10,0"/>
+                    <RadioButton Grid.Column="2" Content="Hex" GroupName="SendMode"
+                                 IsChecked="{Binding IsHexSendMode, Mode=TwoWay}" Margin="0,0,10,0"/>
+                    <CheckBox Grid.Column="3" Content="追加换行" IsChecked="{Binding AppendNewlineOnSend}" Margin="0,0,10,0"/>
+                    <Button Grid.Column="4" Content="清空" Command="{Binding ClearSendDataCommand}" Margin="0,0,8,0"/>
+                    <Button Grid.Column="5" Content="发送" Command="{Binding SendDataCommand}"/>
+                </Grid>
+                <TextBox Grid.Row="1" Text="{Binding SendData, Mode=TwoWay}"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         Height="90"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         Watermark="输入要发送的数据（Hex 模式支持空格分隔，如：01 02 AA）"/>
+            </Grid>
+        </Border>
+
+        <!-- 状态栏 -->
+        <Grid Grid.Row="7" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                <CheckBox Content="自动发送" IsChecked="{Binding AutoSendEnabled, Mode=TwoWay}" VerticalAlignment="Center"/>
+                <TextBlock Text="间隔(ms):" VerticalAlignment="Center"/>
+                <TextBox Text="{Binding AutoSendInterval, Mode=TwoWay}" Width="80" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <TextBlock Grid.Column="1" Text="{Binding StatusText}" VerticalAlignment="Center" Margin="15,0"
+                       TextTrimming="CharacterEllipsis"/>
+
+            <TextBlock Grid.Column="2" Text="{Binding BytesReceived, StringFormat='RX: {0} B'}"
+                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <TextBlock Grid.Column="3" Text="{Binding BytesSent, StringFormat='TX: {0} B'}"
+                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <Ellipse Grid.Column="4" Width="12" Height="12" VerticalAlignment="Center"
+                     Fill="{Binding ConnectionState, Converter={StaticResource StateToBrushConverter}}"/>
+        </Grid>
+    </Grid>
+</Window>

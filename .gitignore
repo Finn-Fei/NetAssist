@@ -1,0 +1,34 @@
+# ===== 源码项目（NetAssist/）=====
+# .NET build 产物
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+*.csproj.user
+*.nupkg
+.vs/
+
+# Avalonia 生成
+Avalonia/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# ===== 测试项目（NetAssist.Tests/）=====
+TestResults/
+*.trx
+
+# ===== 根目录交付物（不入库，仅本地使用）=====
+*.app/
+*.dmg
+*.zip
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+
+# ===== NetAssist/build 中间产物 =====
+build/dmg_stage/

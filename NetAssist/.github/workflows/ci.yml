@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-test-package:
+    runs-on: macos-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 编译（告警即错误）
+        run: dotnet build NetAssist.csproj -c Release -warnaserror
+        working-directory: NetAssist
+
+      # 目录假设：repo 根下同时包含 NetAssist/ 与 NetAssist.Tests/
+      - name: 单元测试
+        run: dotnet test ../NetAssist.Tests/NetAssist.Tests.csproj -c Release
+        working-directory: NetAssist
+
+      - name: 打包 app 与 DMG
+        run: ./build/package.sh
+        working-directory: NetAssist
+
+      - name: 上传安装包
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetAssist-dmg
+          path: NetAssist/build/NetAssist-*.dmg
+          if-no-files-found: error
