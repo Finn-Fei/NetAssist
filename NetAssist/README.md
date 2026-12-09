@@ -58,7 +58,7 @@ NetAssist/
 ├── Assets/          # 应用图标（窗口图标）
 ├── build/           # Info.plist、AppIcon.icns、package.sh（打包）、ci.sh（本地 CI）
 ├── .github/         # workflows/ci.yml（GitHub Actions 编译+测试+打包）
-└── NetAssist.Tests/ # 单元测试与网络集成回归测试（xunit，55 个用例）
+└── NetAssist.Tests/ # 单元测试与网络集成回归测试（xunit，58 个用例）
 ```
 
 ## 架构说明
@@ -88,7 +88,7 @@ dotnet test NetAssist.Tests/NetAssist.Tests.csproj
 ```
 
 脚本会依次完成：发布 osx-arm64 自包含产物 → 组装 `.app`（Info.plist 版本从 csproj 注入）→ 校验原生库齐全 → 归一权限并 Ad-hoc 签名 → 打包 DMG → 校验镜像完整性。
-产物为 `build/NetAssist-1.3.0-arm64.dmg`。
+产物为 `build/NetAssist-1.3.1-arm64.dmg`。
 
 > 版本号单一来源：只改 `NetAssist.csproj` 的 `<Version>`，打包脚本、Info.plist、界面显示三处自动同步。
 
@@ -99,6 +99,18 @@ dotnet test NetAssist.Tests/NetAssist.Tests.csproj
 ```
 
 ## 更新记录
+
+### 1.3.1（稳定性补丁）
+- P0-S1：TcpClientService 的 `_isConnected` 置位与代次复核纳入同一 `lock(_sync)`；Disconnect 持同一锁；ReceiveLoop 的代次判断 + finally 保证；`_remoteDescription` 作为参数快照传入回调，避免 Dispose 后跨线程访问
+- P0-S2：UdpService.ReceiveLoop 加 finally，用 `ct.IsCancellationRequested` 区分"用户 Stop（Cancel CTS → userCancel=true）"与"异常退出（ObjectDisposedException 但 CTS 未 Cancel → 收口 IsRunning/_cts/_udpClient 并发 StateChanged(Error)）"
+- P0-S3：TcpServerService.AcceptLoop 同 S2 收口逻辑，异常退出清 `_listener/_cts/_isListening` 并发 StateChanged(Error)
+- P1-G2：OnAutoSendTick 加 `_autoSendInFlight` 标志防重入
+- P1-G4：接收区裁剪从 200 次 `RemoveAt(0)` 改为 `Clear + 批量 Add`，O(n²) → O(n)
+- P1-G5：配置写改为临时文件 + `File.Move(overwrite:true)` 原子替换，避免中途崩溃留下空/半写文件
+- P1-G6：UIThread.UnhandledException 转发到 ViewModel.ShowError，错误条可见而非静默崩溃
+- P2-G11：Dispose 补全 14 个 Transport 事件退订，先退订再 Dispose Transport（Transport.Dispose 内部 Stop 会触发最后一次事件，若 ViewModel 仍挂着订阅会收到已 Dispose 状态的回调）
+- P2-G13：新增 `AppendNewlineOnSend` 持久化字段（默认 true）
+- 新增 3 个 P0 回归用例：`连接中调Disconnect_最终状态不得幽灵Connected`、`UdpService接收循环异常后应收口状态`、`TcpServerAccept循环异常后应收口状态`；测试总数 58/58 全通过
 
 ### 1.3.0（工程化）
 - 运行时从 .NET 7（已停止支持）升级到 **.NET 8** 自包含发布，摆脱旧运行时的安全与兼容风险
