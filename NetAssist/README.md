@@ -1,6 +1,28 @@
 # NetAssist - 网口通讯助手
 
+[![.NET CI](https://github.com/Finn-Fei/NetAssist/actions/workflows/ci.yml/badge.svg)](https://github.com/Finn-Fei/NetAssist/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![.NET](https://img.shields.io/badge/.NET-8-512bd4)](https://dotnet.microsoft.com/)
+[![Avalonia](https://img.shields.io/badge/Avalonia-11-5a00ff)](https://avaloniaui.net/)
+[![Tests](https://img.shields.io/badge/tests-58%20passing-brightgreen)](#)
+
 适用于 macOS 的网络 / 串口调试工具，基于 C# + Avalonia UI 开发，交互形态对标 Windows 上常用的 NetAssist。
+
+> **NetAssist for macOS** — A lightweight TCP/UDP/Serial debugging tool. Self-contained .NET 8 binary, zero runtime dependency. Designed for field engineers and developers who need a reliable, no-nonsense network diagnostic utility on macOS.
+>
+> ✅ TCP client & server · ✅ UDP unicast & broadcast · ✅ Serial port · ✅ Hex & ASCII · ✅ Time-stamped receive log · ✅ Auto-send · ✅ 58 unit + integration tests
+
+## 快速上手
+
+```bash
+# 方式一：下载 DMG（推荐）
+# 前往 GitHub Releases 下载最新 NetAssist-1.3.1-arm64.dmg
+
+# 方式二：从源码构建
+git clone https://github.com/Finn-Fei/NetAssist.git && cd NetAssist
+dotnet build NetAssist.csproj -c Release
+dotnet run --project NetAssist.csproj
+```
 
 ## 功能特性
 
