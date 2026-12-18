@@ -45,6 +45,34 @@ public sealed class SerialPortService : ITransport
         }
     }
 
+    /// <summary>
+    /// 在线程池上执行可能阻塞的打开操作，并在 <paramref name="timeoutMs"/> 后放弃等待。
+    /// macOS 上对 tty.* 节点调用 open 可能因等待 DCD 而长时间挂起，超时后提示改用 cu.*。
+    /// </summary>
+    public async Task OpenAsync(string portName, int baudRate, Parity parity = Parity.None,
+        int dataBits = 8, StopBits stopBits = StopBits.One, int timeoutMs = 3000)
+    {
+        var openTask = Task.Run(() => Open(portName, baudRate, parity, dataBits, stopBits));
+        var winner = await Task.WhenAny(openTask, Task.Delay(timeoutMs)).ConfigureAwait(false);
+        if (winner != openTask)
+        {
+            // 迟到的打开若最终成功，立即关闭释放句柄，避免端口被孤儿实例占用。
+            _ = openTask.ContinueWith(t =>
+            {
+                if (t.IsCompletedSuccessfully)
+                {
+                    try { Close(); } catch { }
+                }
+            }, TaskScheduler.Default);
+
+            throw new TimeoutException(
+                $"打开串口 {portName} 超过 {timeoutMs / 1000} 秒未响应；在 macOS 上请优先选择 cu.* 节点（tty.* 可能等待载波信号而挂起）");
+        }
+
+        // 打开失败时在此重新抛出原始异常
+        await openTask.ConfigureAwait(false);
+    }
+
     public void Open(string portName, int baudRate, Parity parity = Parity.None, int dataBits = 8, StopBits stopBits = StopBits.One)
     {
         lock (_sync)

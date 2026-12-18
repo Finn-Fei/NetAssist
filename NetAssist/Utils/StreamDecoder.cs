@@ -4,21 +4,26 @@ using System.Text;
 namespace NetAssist.Utils;
 
 /// <summary>
-/// 有状态的 UTF-8 流式解码器。
-/// TCP / 串口都是字节流，一次读取可能正好切断一个多字节字符（中文、emoji）。
+/// 有状态的流式解码器（UTF-8 / GBK 等多字节编码通用）。
+/// TCP / 串口都是字节流，一次读取可能正好切断一个多字节字符；
 /// 无状态解码会输出替换符 U+FFFD，有状态解码会把残缺字节保留到下一次输入。
-/// 每个连接（或每个来源）应各自持有一个实例。
+/// 每个来源应各自持有一个实例。
 /// </summary>
-public sealed class Utf8StreamDecoder
+public sealed class StreamDecoder
 {
     private readonly object _sync = new();
-    private Decoder _decoder = Encoding.UTF8.GetDecoder();
+    private readonly Encoding _encoding;
+    private Decoder _decoder;
+
+    public StreamDecoder(Encoding? encoding = null)
+    {
+        _encoding = encoding ?? Encoding.UTF8;
+        _decoder = _encoding.GetDecoder();
+    }
 
     /// <summary>
     /// 解码一段字节，返回本次能完整还原的字符。
-    /// 返回空字符串表示当前字节全部是某个多字节字符的前半部分，已缓存在解码器内部。
-    /// 注意：必须走 <see cref="Decoder.Convert"/>，它会真正消费字节并缓冲残缺尾部；
-    /// 只用 GetCharCount 判断后提前返回会丢掉这些字节。
+    /// 必须走 <see cref="Decoder.Convert"/>：它会真正消费字节并缓冲残缺尾部。
     /// </summary>
     public string Decode(byte[] data)
     {
@@ -29,8 +34,7 @@ public sealed class Utf8StreamDecoder
 
         lock (_sync)
         {
-            // UTF-8 下一个字节最多产出 1 个 char（4 字节字符产出 2 char），长度 + 4 足够
-            var charBuffer = new char[data.Length + 4];
+            var charBuffer = new char[_encoding.GetMaxCharCount(data.Length)];
 
             _decoder.Convert(
                 data, 0, data.Length,
@@ -49,7 +53,7 @@ public sealed class Utf8StreamDecoder
     {
         lock (_sync)
         {
-            _decoder = Encoding.UTF8.GetDecoder();
+            _decoder = _encoding.GetDecoder();
         }
     }
 }

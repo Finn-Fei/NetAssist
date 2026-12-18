@@ -45,6 +45,7 @@ public sealed class StorageDialogService : IDialogService
         await using var stream = await file.OpenWriteAsync();
         await using var writer = new StreamWriter(stream, Encoding.UTF8);
         await writer.WriteAsync(content);
-        return file.Name;
+        // 返回完整本地路径：旧实现只返回文件名，调用方无法定位实际保存位置，也无法做"另存"。
+        return file.Path?.LocalPath ?? file.Name;
     }
 }

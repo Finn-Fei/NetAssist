@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using NetAssist.Models;
+using NetAssist.Utils;
 
 namespace NetAssist.Services;
 
@@ -17,14 +19,34 @@ public sealed class TcpServerService : ITcpServerTransport
 {
     private sealed class ClientSession
     {
+        private readonly SemaphoreSlim _writeGate = new(1, 1);
+
         public TcpClient Client { get; init; } = null!;
         public string EndPoint { get; init; } = string.Empty;
+
+        /// <summary>串行化写并加 5 秒超时，避免慢客户端阻塞广播。</summary>
+        public async Task SendAsync(byte[] data)
+        {
+            await _writeGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await Client.GetStream().WriteAsync(data, cts.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                _writeGate.Release();
+            }
+        }
     }
 
     private readonly ConcurrentDictionary<string, ClientSession> _clients = new();
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private volatile bool _isListening;
+
+    /// <summary>监听代次：每次 Start/Stop 自增，旧 Accept 循环收尾时不得覆盖新一代状态。</summary>
+    private int _epoch;
 
     public event EventHandler<ReceivedDataEventArgs>? DataReceived;
     public event EventHandler<StateChangedEventArgs>? StateChanged;
@@ -63,16 +85,18 @@ public sealed class TcpServerService : ITcpServerTransport
         }
 
         var cts = new CancellationTokenSource();
+        var epoch = Interlocked.Increment(ref _epoch);
         _listener = listener;
         _cts = cts;
         _isListening = true;
 
         RaiseState(ConnectionState.Listening, $"正在监听 {address}:{port}");
-        _ = Task.Run(() => AcceptLoopAsync(listener, cts.Token));
+        _ = Task.Run(() => AcceptLoopAsync(listener, cts, epoch));
     }
 
-    private async Task AcceptLoopAsync(TcpListener listener, CancellationToken ct)
+    private async Task AcceptLoopAsync(TcpListener listener, CancellationTokenSource cts, int epoch)
     {
+        var ct = cts.Token;
         bool userStop = false;
         string? errorMsg = null;
 
@@ -118,6 +142,7 @@ public sealed class TcpServerService : ITcpServerTransport
                 var clientId = Guid.NewGuid().ToString("N")[..8];
                 var endPoint = client.Client.RemoteEndPoint?.ToString() ?? "Unknown";
                 client.NoDelay = true;
+                TcpKeepAlive.Enable(client.Client);
                 _clients[clientId] = new ClientSession { Client = client, EndPoint = endPoint };
 
                 ClientConnected?.Invoke(this, new ClientInfo
@@ -133,16 +158,25 @@ public sealed class TcpServerService : ITcpServerTransport
         }
         finally
         {
-            // Stop() 用户主动停止路径：_isListening 已在外层置 false，
-            // 且 Stop() 自己发 Disconnected 状态；这里只做幂等收尾。
-            // 异常/意外退出路径：统一标志位、清理会话字段、通知上层。
-            _isListening = false;
-            if (!userStop)
+            // 快速 Stop→Start 时，旧循环的 finally 可能晚于新一代 Start 执行。
+            // 代次已过期就完全不碰共享状态（_isListening/_listener/_cts 归新一代或 Stop 管理），
+            // 否则会出现"重启成功后 IsActive 又被旧循环写成 false"的竞态。
+            if (epoch == Volatile.Read(ref _epoch))
             {
-                _cts = null;
-                try { listener.Stop(); } catch { }
-                _listener = null;
-                RaiseState(ConnectionState.Error, errorMsg ?? "Accept 监听循环意外退出");
+                // Stop() 用户主动停止路径：_isListening 已在外层置 false，
+                // 且 Stop() 自己完成 CTS/Listener/会话清理并发送 Disconnected；这里不重复收尾。
+                // 异常/意外退出路径：accept 循环已死，但已接入客户端的读循环仍存活，
+                // 必须主动取消并关闭全部会话，否则会留下可继续收数据/可被广播的"幽灵会话"。
+                _isListening = false;
+                if (!userStop)
+                {
+                    try { cts.Cancel(); } catch (ObjectDisposedException) { }
+                    CloseAndClearClients();
+                    _cts = null;
+                    try { listener.Stop(); } catch { }
+                    _listener = null;
+                    RaiseState(ConnectionState.Error, errorMsg ?? "Accept 监听循环意外退出");
+                }
             }
         }
     }
@@ -194,40 +228,66 @@ public sealed class TcpServerService : ITcpServerTransport
 
         try
         {
-            await session.Client.GetStream().WriteAsync(data, 0, data.Length).ConfigureAwait(false);
+            await session.SendAsync(data).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex)
         {
             ErrorOccurred?.Invoke(this, ex);
+            RemoveDeadClient(clientId, session);
             return false;
         }
     }
 
-    /// <summary>广播给所有已连接客户端，返回成功投递的客户端数量。</summary>
+    /// <summary>并行广播给所有已连接客户端，单个慢/失败客户端不阻塞其他人；返回成功投递数。</summary>
     public async Task<int> BroadcastAsync(byte[] data)
     {
-        var delivered = 0;
-        foreach (var kv in _clients)
+        var sessions = _clients.ToArray();
+        var results = await Task.WhenAll(sessions.Select(async kv =>
         {
             try
             {
-                await kv.Value.Client.GetStream().WriteAsync(data, 0, data.Length).ConfigureAwait(false);
-                delivered++;
+                await kv.Value.SendAsync(data).ConfigureAwait(false);
+                return true;
             }
             catch (Exception ex)
             {
                 ErrorOccurred?.Invoke(this, ex);
+                RemoveDeadClient(kv.Key, kv.Value);
+                return false;
             }
+        })).ConfigureAwait(false);
+
+        return results.Count(ok => ok);
+    }
+
+    /// <summary>写失败/超时通常意味着连接已死：从会话表剔除、关闭句柄并通知 UI 移除。幂等。</summary>
+    private void RemoveDeadClient(string clientId, ClientSession session)
+    {
+        if (_clients.TryRemove(clientId, out _))
+        {
+            try { session.Client.Close(); } catch { }
+            ClientDisconnected?.Invoke(this, clientId);
+        }
+    }
+
+    private void CloseAndClearClients()
+    {
+        foreach (var kv in _clients)
+        {
+            try { kv.Value.Client.Close(); } catch { }
         }
 
-        return delivered;
+        _clients.Clear();
     }
 
     public void Stop()
     {
         var wasListening = _isListening;
         _isListening = false;
+
+        // 让正在退出的旧 Accept 循环识别自己已被取代，其 finally 不再回写状态
+        Interlocked.Increment(ref _epoch);
 
         // 会话化 CTS：先取消（触发所有阻塞读取退出）再释放，避免旧会话的 CTS 泄漏
         var cts = _cts;
@@ -238,11 +298,7 @@ public sealed class TcpServerService : ITcpServerTransport
         try { _listener?.Stop(); } catch { }
         _listener = null;
 
-        foreach (var kv in _clients)
-        {
-            try { kv.Value.Client.Close(); } catch { }
-        }
-        _clients.Clear();
+        CloseAndClearClients();
 
         if (wasListening)
         {

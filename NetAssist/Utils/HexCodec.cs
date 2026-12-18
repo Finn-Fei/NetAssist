@@ -10,6 +10,33 @@ public static class HexCodec
     public static string ToDisplay(byte[] data) =>
         data.Length == 0 ? string.Empty : BitConverter.ToString(data).Replace("-", " ");
 
+    /// <summary>按每行 <paramref name="bytesPerLine"/> 字节格式化；小于等于 0 时整个数组一行（旧行为）。</summary>
+    public static string ToDisplay(byte[] data, int bytesPerLine)
+    {
+        if (bytesPerLine <= 0)
+        {
+            return ToDisplay(data);
+        }
+
+        if (data.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder(data.Length * 3);
+        for (var i = 0; i < data.Length; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append(i % bytesPerLine == 0 ? '\n' : ' ');
+            }
+
+            sb.Append(data[i].ToString("X2"));
+        }
+
+        return sb.ToString();
+    }
+
     /// <summary>
     /// 解析 Hex 文本。允许空格、制表、换行、'-'、':'、',' 作为分隔符。
     /// 位数不足或字符非法时返回 false，并通过 error 给出可读原因。

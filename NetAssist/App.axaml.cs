@@ -32,6 +32,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // 启动时按配置保留策略清理过期/超量日志（失败不影响启动）
+            var startupConfig = new JsonConfigStore().Load();
+            LogService.Cleanup(startupConfig.LogRetentionDays);
+
             // 组合根：所有依赖在此装配，ViewModel 不再自己 new 服务，也不再依赖具体实现之外的任何东西
             var viewModel = new MainViewModel(
                 new TcpClientService(),

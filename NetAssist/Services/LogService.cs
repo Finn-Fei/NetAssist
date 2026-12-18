@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace NetAssist.Services;
@@ -18,6 +19,68 @@ public static class LogService
     public static void Warn(string message) => Write("WARN", message, null);
 
     public static void Error(string message, Exception? ex = null) => Write("ERROR", message, ex);
+
+    /// <summary>
+    /// 启动时清理日志：删除超过 <paramref name="retentionDays"/> 天的 app-*.log*，
+    /// 再按总容量 <paramref name="maxTotalBytes"/> 从最旧文件开始淘汰（当天文件保留）。
+    /// </summary>
+    public static void Cleanup(int retentionDays = 14, long? maxTotalBytes = null)
+    {
+        lock (Sync)
+        {
+            try
+            {
+                AppPaths.EnsureCreated();
+                var dir = AppPaths.LogDirectory;
+                if (!Directory.Exists(dir))
+                {
+                    return;
+                }
+
+                var capacity = maxTotalBytes ?? 50L * 1024 * 1024;
+                var cutoff = DateTime.Now.AddDays(-Math.Max(1, retentionDays));
+                var todayPrefix = $"app-{DateTime.Now:yyyyMMdd}";
+
+                foreach (var file in Directory.GetFiles(dir, "app-*.log*"))
+                {
+                    try
+                    {
+                        if (File.GetLastWriteTime(file) < cutoff)
+                        {
+                            File.Delete(file);
+                        }
+                    }
+                    catch { /* 单个文件清理失败不影响其余 */ }
+                }
+
+                var ordered = Directory.GetFiles(dir, "app-*.log*")
+                    .Select(p => new FileInfo(p))
+                    .OrderBy(f => f.LastWriteTime)
+                    .ToList();
+                var total = ordered.Sum(f => f.Length);
+
+                foreach (var file in ordered)
+                {
+                    if (total <= capacity)
+                    {
+                        break;
+                    }
+
+                    if (file.Name.StartsWith(todayPrefix, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    total -= file.Length;
+                    try { file.Delete(); } catch { }
+                }
+            }
+            catch
+            {
+                // 清理失败不得影响启动
+            }
+        }
+    }
 
     private static void Write(string level, string message, Exception? ex)
     {

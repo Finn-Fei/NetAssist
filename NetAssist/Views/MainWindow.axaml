@@ -7,8 +7,8 @@
         x:DataType="vm:MainViewModel"
         Title="NetAssist - 网口通讯助手"
         Icon="avares://NetAssist/Assets/icon-1024.png"
-        Width="940" Height="700"
-        MinWidth="760" MinHeight="560"
+        Width="1020" Height="760"
+        MinWidth="820" MinHeight="600"
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
@@ -85,17 +85,36 @@
         <!-- 串口参数 -->
         <Border Grid.Row="3" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,8"
                 IsVisible="{Binding IsSerial}">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-                <TextBlock Grid.Column="0" Text="串口:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableSerialPorts}"
-                          SelectedItem="{Binding SerialPortName, Mode=TwoWay}"
-                          HorizontalAlignment="Stretch" Margin="0,0,8,0"
-                          PlaceholderText="未发现串口设备"/>
-                <Button Grid.Column="2" Content="刷新" Command="{Binding RefreshSerialPortsCommand}" Margin="0,0,15,0"/>
-                <TextBlock Grid.Column="3" Text="波特率:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox Grid.Column="4" ItemsSource="{Binding BaudRates}"
-                          SelectedItem="{Binding BaudRate, Mode=TwoWay}" Width="120"/>
-            </Grid>
+            <StackPanel Orientation="Vertical" Spacing="8">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="串口:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableSerialPorts}"
+                              SelectedItem="{Binding SerialPortName, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch" Margin="0,0,8,0"
+                              PlaceholderText="未发现串口设备"/>
+                    <Button Grid.Column="2" Content="刷新" Command="{Binding RefreshSerialPortsCommand}" Margin="0,0,15,0"/>
+                    <TextBlock Grid.Column="3" Text="波特率:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox Grid.Column="4" ItemsSource="{Binding BaudRates}"
+                              SelectedItem="{Binding BaudRate, Mode=TwoWay}" Width="120"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
+                    <TextBlock Grid.Column="0" Text="数据位:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding DataBitOptions}"
+                              SelectedIndex="{Binding SelectedDataBitsIndex, Mode=TwoWay}"
+                              Width="70" Margin="0,0,14,0"/>
+                    <TextBlock Grid.Column="2" Text="校验:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Grid.Column="3" ItemsSource="{Binding ParityOptions}"
+                              SelectedIndex="{Binding SelectedParityIndex, Mode=TwoWay}"
+                              Width="130" Margin="0,0,14,0"/>
+                    <TextBlock Grid.Column="4" Text="停止位:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Grid.Column="5" ItemsSource="{Binding StopBitOptions}"
+                              SelectedIndex="{Binding SelectedStopBitsIndex, Mode=TwoWay}"
+                              Width="70" Margin="0,0,14,0"/>
+                    <CheckBox Grid.Column="6" Content="显示全部节点（含 tty/蓝牙）"
+                              IsChecked="{Binding ShowAllSerialPorts, Mode=TwoWay}"
+                              VerticalAlignment="Center"/>
+                </Grid>
+            </StackPanel>
         </Border>
 
         <!-- TCP 服务端客户端列表：首项固定为"全部客户端（广播）"，可显式切换目标 -->
@@ -113,17 +132,41 @@
 
         <!-- 接收区：虚拟化列表，支持自动滚底 -->
         <Border Grid.Row="5" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
-            <Grid RowDefinitions="Auto,*">
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
                     <TextBlock Grid.Column="0" Text="接收区" FontWeight="Bold" VerticalAlignment="Center"/>
                     <CheckBox Grid.Column="1" Content="Hex显示" IsChecked="{Binding HexDisplay}" Margin="10,0,10,0"/>
-                    <CheckBox Grid.Column="2" Content="时间戳" IsChecked="{Binding ShowTimestamp}" Margin="0,0,10,0"/>
-                    <CheckBox Grid.Column="3" Content="自动换行" IsChecked="{Binding AutoNewline}" Margin="0,0,10,0"/>
-                    <CheckBox Grid.Column="4" Content="暂停显示" IsChecked="{Binding IsRecvPaused}" Margin="0,0,10,0"/>
-                    <Button Grid.Column="5" Content="保存" Command="{Binding SaveRecvToFileCommand}" Margin="0,0,8,0"/>
-                    <Button Grid.Column="6" Content="清空" Command="{Binding ClearRecvDataCommand}"/>
+                    <CheckBox Grid.Column="2" Content="Hex 16字节换行" IsChecked="{Binding HexWrap16}" Margin="0,0,10,0"/>
+                    <CheckBox Grid.Column="3" Content="时间戳" IsChecked="{Binding ShowTimestamp}" Margin="0,0,10,0"/>
+                    <CheckBox Grid.Column="4" Content="自动换行" IsChecked="{Binding AutoNewline}" Margin="0,0,10,0"/>
+                    <CheckBox Grid.Column="5" Content="暂停显示" IsChecked="{Binding IsRecvPaused}" Margin="0,0,10,0"/>
+                    <Button Grid.Column="6" Content="保存" Command="{Binding SaveRecvToFileCommand}" Margin="0,0,8,0"/>
+                    <Button Grid.Column="7" Content="清空" Command="{Binding ClearRecvDataCommand}"/>
                 </Grid>
-                <ListBox Grid.Row="1"
+
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" Margin="0,0,0,6">
+                    <CheckBox Grid.Column="0" Content="按分隔符分帧" IsChecked="{Binding FrameSplitEnabled}"
+                              VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBox Grid.Column="1" Text="{Binding FrameDelimiter, Mode=TwoWay}"
+                             Width="90" VerticalAlignment="Center" Margin="0,0,14,0"
+                             Watermark="\n"/>
+                    <TextBlock Grid.Column="2" Text="解码:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Grid.Column="3" ItemsSource="{Binding EncodingOptions}"
+                              SelectedIndex="{Binding SelectedEncodingIndex, Mode=TwoWay}"
+                              Width="90" Margin="0,0,14,0"/>
+                    <Button Grid.Column="4"
+                            Content="{Binding RecordingButtonText}"
+                            Command="{Binding ToggleRecordingCommand}"
+                            Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="5" Text="{Binding RecordingPath}"
+                               IsVisible="{Binding IsRecording}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Opacity="0.7" FontSize="{StaticResource FontSizeCaption}"/>
+                    <TextBlock Grid.Column="6" Text="录制中…" IsVisible="{Binding IsRecording}"
+                               Foreground="#CF1322" VerticalAlignment="Center"/>
+                </Grid>
+
+                <ListBox Grid.Row="2"
                          Name="ReceiveList"
                          ItemsSource="{Binding ReceiveLines}"
                          Background="#F8F8F8"
@@ -149,27 +192,78 @@
 
         <!-- 发送区 -->
         <Border Grid.Row="6" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
-            <Grid RowDefinitions="Auto,Auto">
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
-                    <TextBlock Grid.Column="0" Text="发送区" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Grid RowDefinitions="Auto,Auto,Auto">
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto" Margin="0,0,0,6">
+                    <TextBlock Grid.Column="0" Text="发送区" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <RadioButton Grid.Column="1" Content="ASCII" GroupName="SendMode"
-                                 IsChecked="{Binding IsAsciiSendMode, Mode=TwoWay}" Margin="10,0,10,0"/>
+                                 IsChecked="{Binding IsAsciiSendMode, Mode=TwoWay}" Margin="0,0,10,0"/>
                     <RadioButton Grid.Column="2" Content="Hex" GroupName="SendMode"
-                                 IsChecked="{Binding IsHexSendMode, Mode=TwoWay}" Margin="0,0,10,0"/>
-                    <CheckBox Grid.Column="3" Content="追加换行" IsChecked="{Binding AppendNewlineOnSend}" Margin="0,0,10,0"/>
-                    <Button Grid.Column="4" Content="清空" Command="{Binding ClearSendDataCommand}" Margin="0,0,8,0"/>
-                    <Button Grid.Column="5" Content="发送" Command="{Binding SendDataCommand}"/>
+                                 IsChecked="{Binding IsHexSendMode, Mode=TwoWay}" Margin="0,0,14,0"/>
+                    <TextBlock Grid.Column="3" Text="行尾:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Grid.Column="4" ItemsSource="{Binding LineEndingOptions}"
+                              SelectedIndex="{Binding SelectedLineEndingIndex, Mode=TwoWay}"
+                              IsEnabled="{Binding IsAsciiSendMode}"
+                              ToolTip.Tip="仅文本模式追加；Hex 为精确字节模式，需要结尾符请直接写入 Hex 内容"
+                              Width="118" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="5" Text="校验:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Grid.Column="6" ItemsSource="{Binding ChecksumOptions}"
+                              SelectedIndex="{Binding SelectedChecksumIndex, Mode=TwoWay}"
+                              Width="140" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="7" Text="编码对文本发送/接收解码同时生效"
+                               VerticalAlignment="Center" Opacity="0.55"
+                               FontSize="{StaticResource FontSizeCaption}"
+                               TextTrimming="CharacterEllipsis"/>
+                    <Button Grid.Column="8" Content="清空" Command="{Binding ClearSendDataCommand}" Margin="0,0,8,0"/>
+                    <Button Grid.Column="9" Content="发送" Command="{Binding SendDataCommand}" MinWidth="72"/>
                 </Grid>
                 <TextBox Grid.Row="1" Text="{Binding SendData, Mode=TwoWay}"
                          AcceptsReturn="True" TextWrapping="Wrap"
-                         Height="90"
+                         Height="80"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         Watermark="输入要发送的数据（Hex 模式支持空格分隔，如：01 02 AA）"/>
+                         Watermark="输入要发送的数据（Hex 模式支持空格分隔，如：01 02 AA；空正文可仅发送行尾）"/>
+
+                <!-- 发送历史 + 预设指令 -->
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+                    <TextBlock Grid.Column="0" Text="历史:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding SendHistory}"
+                              SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch"
+                              PlaceholderText="最近 20 条发送记录，选择可重新填入"/>
+                    <Expander Grid.Column="2" Header="预设指令" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <Border BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,4,0,0"
+                                MinWidth="420">
+                            <StackPanel Orientation="Vertical" Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <ComboBox Grid.Column="0"
+                                              ItemsSource="{Binding PredefinedCommands}"
+                                              SelectedItem="{Binding SelectedPredefinedCommand, Mode=TwoWay}"
+                                              HorizontalAlignment="Stretch"
+                                              PlaceholderText="选择预设指令"/>
+                                    <Button Grid.Column="1" Content="发送选中" Margin="8,0,0,0"
+                                            Command="{Binding SendPredefinedCommandCommand}"
+                                            CommandParameter="{Binding SelectedPredefinedCommand}"/>
+                                    <Button Grid.Column="2" Content="删除" Margin="8,0,0,0"
+                                            Command="{Binding DeletePredefinedCommandCommand}"
+                                            CommandParameter="{Binding SelectedPredefinedCommand}"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="120,*,Auto">
+                                    <TextBox Grid.Column="0" Text="{Binding NewCommandName}"
+                                             Watermark="名称（可空）" Margin="0,0,6,0"/>
+                                    <TextBox Grid.Column="1" Text="{Binding NewCommandContent}"
+                                             Watermark="指令内容（如 AT+VERSION?）" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="2" Content="添加"
+                                            Command="{Binding AddPredefinedCommandCommand}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Expander>
+                </Grid>
             </Grid>
         </Border>
 
         <!-- 状态栏 -->
-        <Grid Grid.Row="7" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+        <Grid Grid.Row="7" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
                 <CheckBox Content="自动发送" IsChecked="{Binding AutoSendEnabled, Mode=TwoWay}" VerticalAlignment="Center"/>
                 <TextBlock Text="间隔(ms):" VerticalAlignment="Center"/>
@@ -181,9 +275,13 @@
 
             <TextBlock Grid.Column="2" Text="{Binding BytesReceived, StringFormat='RX: {0} B'}"
                        VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <TextBlock Grid.Column="3" Text="{Binding BytesSent, StringFormat='TX: {0} B'}"
+            <TextBlock Grid.Column="3" Text="{Binding RxBytesPerSecond, StringFormat='{}{0} B/s'}"
+                       VerticalAlignment="Center" Margin="0,0,12,0" Opacity="0.75"/>
+            <TextBlock Grid.Column="4" Text="{Binding BytesSent, StringFormat='TX: {0} B'}"
                        VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <Ellipse Grid.Column="4" Width="12" Height="12" VerticalAlignment="Center"
+            <TextBlock Grid.Column="5" Text="{Binding TxBytesPerSecond, StringFormat='{}{0} B/s'}"
+                       VerticalAlignment="Center" Margin="0,0,12,0" Opacity="0.75"/>
+            <Ellipse Grid.Column="6" Width="12" Height="12" VerticalAlignment="Center"
                      Fill="{Binding ConnectionState, Converter={StaticResource StateToBrushConverter}}"/>
         </Grid>
     </Grid>

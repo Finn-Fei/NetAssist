@@ -31,8 +31,8 @@ public partial class MainWindow : Window
     /// <summary>本批次已做的二次校正次数（虚拟化 Extent 需渲染后才校正，最多补 3 次）。</summary>
     private int _scrollRetries;
 
-    /// <summary>剩余诊断日志条数（仅用于首次验证自动滚底链路，稳定后可置 0）。</summary>
-    private int _scrollDiagnosticsLeft = 5;
+    /// <summary>滚动诊断日志条数：自动滚底链路已验证稳定，默认静默；排查时临时调大。</summary>
+    private int _scrollDiagnosticsLeft;
 
     public MainWindow()
     {

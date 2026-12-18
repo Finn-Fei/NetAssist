@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using NetAssist.Models;
+using NetAssist.Utils;
 
 namespace NetAssist.Services;
 
@@ -20,6 +21,9 @@ public sealed class TcpClientService : ITransport
     private CancellationTokenSource? _cts;
     private string _remoteDescription = string.Empty;
     private volatile bool _isConnected;
+
+    /// <summary>串行化发送：自动发送与手动发送可能并发，避免同一 stream 上帧交错。</summary>
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     /// <summary>会话代次。Connect / Disconnect 都会自增，用于判定"我是否已被取代"。</summary>
     private int _generation;
@@ -63,6 +67,9 @@ public sealed class TcpClientService : ITransport
             RaiseStateIfCurrent(generation, ConnectionState.Error, "连接失败");
             throw new IOException($"连接 {ip}:{port} 失败：{ex.Message}", ex);
         }
+
+        // 连接已建立：开启 KeepAlive，设备断电/拔线/Wi-Fi 漫游造成的半开连接约 1 分钟内可被接收循环发现
+        TcpKeepAlive.Enable(client.Client);
 
         NetworkStream stream;
         try
@@ -170,7 +177,17 @@ public sealed class TcpClientService : ITransport
             throw new InvalidOperationException("尚未连接，无法发送数据");
         }
 
-        await stream.WriteAsync(data, 0, data.Length).ConfigureAwait(false);
+        await _writeGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            // 单次写 5s 超时：对端接收窗口为 0（僵死）时不让发送路径无限挂起
+            using var writeCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await stream.WriteAsync(data.AsMemory(), writeCts.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
     }
 
     public void Disconnect()
