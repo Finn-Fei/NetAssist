@@ -116,8 +116,8 @@ dotnet test NetAssist.Tests/NetAssist.Tests.csproj
 ./build/package.sh
 ```
 
-脚本会依次完成：发布 osx-arm64 自包含产物 → 组装 `.app`（Info.plist 版本从 csproj 注入）→ 校验原生库齐全 → 归一权限并 Ad-hoc 签名 → 打包 DMG → 校验镜像完整性。
-产物为 `build/NetAssist-1.4.0-arm64.dmg`（版本号随 csproj 的 `<Version>` 自动命名）。
+脚本会依次完成：发布 osx-arm64 自包含产物 → 组装 `.app`（Info.plist 版本从 csproj 注入）→ 校验原生库齐全 → 归一权限并 Ad-hoc 签名 → 打包 DMG（写入卷宗图标）→ 校验镜像完整性。
+产物为 `build/NetAssist-1.4.1-arm64.dmg`（版本号随 csproj 的 `<Version>` 自动命名）。
 
 > 版本号单一来源：只改 `NetAssist.csproj` 的 `<Version>`，打包脚本、Info.plist、界面显示三处自动同步。
 
@@ -128,6 +128,12 @@ dotnet test NetAssist.Tests/NetAssist.Tests.csproj
 ```
 
 ## 更新记录
+
+### 1.4.1（图标与 macOS 打包修订，2026-12-19）
+- **图标适配**：应用图标按 macOS 连续曲率 824 图标网格（画布 1024、图形区 824×824、边距 100、角半径 185）重新烘焙，修复旧图标 alpha 轮廓不符合系统网格、在 macOS 27.3 上被系统自动垫一层浅灰托盘并缩小的问题；窗口图标 `icon-1024.png` 同步更新，Dock/启动台/Finder 均为满幅原生圆角图标
+- **DMG 图标**：安装包新增随包分发的卷宗图标 `.VolumeIcon.icns`（挂载后卷宗根显示品牌图标并置 Finder 自定义位）；`package.sh` 改为先制作 UDRW 可写镜像、挂载写入图标后再转换为 UDZO 压缩镜像，并额外为本机 DMG 文件设置 Finder 图标（该文件级图标存于本机扩展属性，不随下载分发）
+- **图标工程化**：`build/make_icon.py` 重写为一键可复现管线——Pillow 抠图/居中/缩放，Swift 调用 AppKit `NSBezierPath` 生成与系统一致的连续曲率遮罩，iconutil 合成 iconset 与 icns；小尺寸 alpha 改用面积采样（BOX），消除 LANCZOS 振铃导致的深色杂边
+- 安装说明：若启动台仍显示旧占位，是此前 `/Applications` 中 1.0.0 旧版的图标缓存残留；用本版替换后注销重登或等待图标服务刷新即可
 
 ### 1.4.0（功能增强 + 工程加固，2026-12-18）
 - **发送能力**：新增行尾四选一（无/LF/CR/CRLF，仅作用于文本模式；Hex 为精确字节模式，UI 下拉禁用且管线强制不追加，需要 CRLF 直接写入 Hex 内容；文本模式支持空正文纯心跳帧）；新增 Sum8/Xor8/CRC-8/CRC-16-MODBUS/CRC-16-CCITT 校验和自动追加（标准向量测试覆盖字节序）；新增 UTF-8/GBK/ASCII 编码切换并同时作用于发送与接收

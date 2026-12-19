@@ -7,7 +7,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>NetAssist</RootNamespace>
     <AssemblyName>NetAssist</AssemblyName>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Product>NetAssist</Product>
     <Company>NetAssist</Company>
   </PropertyGroup>
